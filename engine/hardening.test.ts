@@ -61,7 +61,7 @@ describe("verification controls", () => {
     expect(r.rejectedEvidenceIds).toEqual(["e1"]);
   });
   it("excludes NEEDS_REVIEW supporting evidence", () => expect(run({ ...support, verificationRecords: [{ id: "v1", targetId: "e1", status: "NEEDS_REVIEW", verifiedAt: "2026-01-02T00:00:00Z" }] }).classification).toBe("CLAIM"));
-  it("uses the latest verification record", () => expect(run({ ...support, verificationRecords: [{ id: "old", targetId: "e1", status: "REJECTED", verifiedAt: "2026-01-01T00:00:00Z" }, { id: "new", targetId: "e1", status: "VERIFIED", verifiedAt: "2026-01-03T00:00:00Z" }] }).classification).toBe("FACT"));
+  it("uses the latest verification record", () => expect(run({ ...support, verificationRecords: [{ id: "old", targetId: "e1", status: "REJECTED", verifiedAt: "2026-01-01T00:00:00Z" }, { id: "new", targetId: "e1", status: "VERIFIED", verifier: "human-review", method: "source-and-context-check", verifiedAt: "2026-01-03T00:00:00Z" }] }).classification).toBe("FACT"));
   it("does not let claim-level NEEDS_REVIEW become FACT", () => expect(run({ ...support, verificationRecords: [{ id: "v1", targetId: "c1", status: "NEEDS_REVIEW", verifiedAt: "2026-01-02T00:00:00Z" }] }).classification).toBe("UNKNOWN"));
 });
 
