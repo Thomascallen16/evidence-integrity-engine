@@ -47,7 +47,20 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
   if (!input.claim?.id?.trim()) unknowns.push("The claim does not contain an identifier.");
   if (sources.length === 0) missingEvidence.push("No source has been identified.");
 
-  if (sources.some((s) => !s.id?.trim() || !s.title?.trim())) unknowns.push("One or more sources are missing a valid identifier or title.");\n  const malformedSourceProvenance = sources.some((s) =>\n    (s.locator !== undefined && !s.locator.trim()) ||\n    (s.retrievedAt !== undefined && timestampEpoch(s.retrievedAt) === null) ||\n    (s.retrievalMethod !== undefined && !s.retrievalMethod.trim()) ||\n    (s.provenanceRef !== undefined && !s.provenanceRef.trim()) ||\n    (s.authenticationStatus !== undefined && !["UNASSESSED", "AUTHENTICATED", "UNAUTHENTICATED", "DISPUTED"].includes(s.authenticationStatus))\n  );\n  const malformedEvidenceProvenance = evidenceItems.some((e) =>\n    (e.locator !== undefined && !e.locator.trim()) ||\n    (e.capturedAt !== undefined && timestampEpoch(e.capturedAt) === null) ||\n    (e.provenanceRef !== undefined && !e.provenanceRef.trim())\n  );\n  if (malformedSourceProvenance || malformedEvidenceProvenance) unknowns.push("One or more source or evidence provenance fields are malformed.");
+  if (sources.some((s) => !s.id?.trim() || !s.title?.trim())) unknowns.push("One or more sources are missing a valid identifier or title.");
+  const malformedSourceProvenance = sources.some((s) =>
+    (s.locator !== undefined && !s.locator.trim()) ||
+    (s.retrievedAt !== undefined && timestampEpoch(s.retrievedAt) === null) ||
+    (s.retrievalMethod !== undefined && !s.retrievalMethod.trim()) ||
+    (s.provenanceRef !== undefined && !s.provenanceRef.trim()) ||
+    (s.authenticationStatus !== undefined && !["UNASSESSED", "AUTHENTICATED", "UNAUTHENTICATED", "DISPUTED"].includes(s.authenticationStatus))
+  );
+  const malformedEvidenceProvenance = evidenceItems.some((e) =>
+    (e.locator !== undefined && !e.locator.trim()) ||
+    (e.capturedAt !== undefined && timestampEpoch(e.capturedAt) === null) ||
+    (e.provenanceRef !== undefined && !e.provenanceRef.trim())
+  );
+  if (malformedSourceProvenance || malformedEvidenceProvenance) unknowns.push("One or more source or evidence provenance fields are malformed.");
   const duplicateSourceIds = duplicateIds(sources.map((s) => s.id)), duplicateEvidenceIds = duplicateIds(evidenceItems.map((e) => e.id)), duplicateLinkIds = duplicateIds(links.map((l) => l.evidenceId));
   if (duplicateSourceIds.length) unknowns.push(`Duplicate source identifier(s): ${duplicateSourceIds.join(", ")}.`);
   if (duplicateEvidenceIds.length) unknowns.push(`Duplicate evidence identifier(s): ${duplicateEvidenceIds.join(", ")}.`);
