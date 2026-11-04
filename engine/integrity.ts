@@ -47,18 +47,18 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
   if (!input.claim?.id?.trim()) unknowns.push("The claim does not contain an identifier.");
   if (sources.length === 0) missingEvidence.push("No source has been identified.");
 
-  if (sources.some((s) => !s.id?.trim() || !s.title?.trim())) unknowns.push("One or more sources are missing a valid identifier or title.");
+  if (sources.some((s) => typeof s.id !== "string" || !s.id.trim() || typeof s.title !== "string" || !s.title.trim())) unknowns.push("One or more sources are missing a valid identifier or title.");
   const malformedSourceProvenance = sources.some((s) =>
-    (s.locator !== undefined && !s.locator.trim()) ||
+    (s.locator !== undefined && (typeof s.locator !== "string" || !s.locator.trim())) ||
     (s.retrievedAt !== undefined && timestampEpoch(s.retrievedAt) === null) ||
-    (s.retrievalMethod !== undefined && !s.retrievalMethod.trim()) ||
-    (s.provenanceRef !== undefined && !s.provenanceRef.trim()) ||
+    (s.retrievalMethod !== undefined && (typeof s.retrievalMethod !== "string" || !s.retrievalMethod.trim())) ||
+    (s.provenanceRef !== undefined && (typeof s.provenanceRef !== "string" || !s.provenanceRef.trim())) ||
     (s.authenticationStatus !== undefined && !["UNASSESSED", "AUTHENTICATED", "UNAUTHENTICATED", "DISPUTED"].includes(s.authenticationStatus))
   );
   const malformedEvidenceProvenance = evidenceItems.some((e) =>
-    (e.locator !== undefined && !e.locator.trim()) ||
+    (e.locator !== undefined && (typeof e.locator !== "string" || !e.locator.trim())) ||
     (e.capturedAt !== undefined && timestampEpoch(e.capturedAt) === null) ||
-    (e.provenanceRef !== undefined && !e.provenanceRef.trim())
+    (e.provenanceRef !== undefined && (typeof e.provenanceRef !== "string" || !e.provenanceRef.trim()))
   );
   if (malformedSourceProvenance || malformedEvidenceProvenance) unknowns.push("One or more source or evidence provenance fields are malformed.");
   const duplicateSourceIds = duplicateIds(sources.map((s) => s.id)), duplicateEvidenceIds = duplicateIds(evidenceItems.map((e) => e.id)), duplicateLinkIds = duplicateIds(links.map((l) => l.evidenceId));
@@ -108,7 +108,7 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
     const source = sources.find((s) => s.id === e.sourceId);
     const verification = latestVerification(verifications, e.id);
     return Boolean(
-      source?.locator?.trim() &&
+      typeof source?.locator === "string" && source.locator.trim() &&
       e.exactText?.trim() &&
       verification?.status === "VERIFIED" &&
       verification.verifier?.trim() &&
