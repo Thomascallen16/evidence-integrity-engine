@@ -26,5 +26,5 @@ export function assessVerification(targetId:string,evidence:Evidence[],records:V
  const invalid=applicable.filter(r=>!r.id?.trim()||!r.status||timestampEpoch(r.verifiedAt)===null||(r.status==="VERIFIED"&&(!r.verifier?.trim()||!r.method?.trim())));
  if(invalid.length)return {state:"NEEDS_REVIEW",applicableRecordIds:applicable.map(r=>r.id),reasons:["A verification record is incomplete or has an invalid timezone-qualified timestamp."]};
  const latest=[...applicable].sort((a,b)=>timestampEpoch(a.verifiedAt)!-timestampEpoch(b.verifiedAt)!).at(-1)!;
- return {state:latest.status,applicableRecordIds:applicable.map(r=>r.id),reasons:[latest.reason??\`Verification state recorded as \${latest.status}.\`]};
+ return {state:latest.status,applicableRecordIds:applicable.map(r=>r.id),reasons:[latest.reason??("Verification state recorded as "+latest.status+".")]};
 }
