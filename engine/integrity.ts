@@ -3,7 +3,7 @@ import type { Evidence, EvidenceLink, IntegrityFinding, IntegrityInput, Verifica
 
 /** Parse only timezone-qualified ISO-8601 timestamps so chronology is independent of host locale. */
 function timestampEpoch(value: unknown): number | null {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value)) return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return null;
   const epoch = Date.parse(value);
   return Number.isFinite(epoch) ? epoch : null;
 }
@@ -24,7 +24,9 @@ function linkedEvidence(evidence: Evidence[], links: EvidenceLink[], relationshi
 }
 
 function latestVerification(records: VerificationRecord[], targetId: string) {
-  return records.filter((r) => r.targetId === targetId && r.id && r.verifiedAt && r.status).sort((a, b) => String(b.verifiedAt).localeCompare(String(a.verifiedAt)))[0];
+  return records
+    .filter((r) => r.targetId === targetId && r.id?.trim() && r.status && timestampEpoch(r.verifiedAt) !== null)
+    .sort((a, b) => timestampEpoch(b.verifiedAt)! - timestampEpoch(a.verifiedAt)!)[0];
 }
 
 export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
@@ -75,8 +77,7 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
     !r.id?.trim() ||
     !r.targetId?.trim() ||
     !r.status ||
-    !r.verifiedAt ||
-    Number.isNaN(Date.parse(r.verifiedAt)) ||
+    timestampEpoch(r.verifiedAt) === null ||
     (r.status === "VERIFIED" && (!r.verifier?.trim() || !r.method?.trim()))
   );
   if (malformedVerificationRecords.length) unknowns.push("One or more verification records are structurally incomplete or contain an invalid timestamp.");
