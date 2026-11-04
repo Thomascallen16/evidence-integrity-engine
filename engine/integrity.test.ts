@@ -38,4 +38,84 @@ describe("evaluateIntegrity — epistemic safety", () => {
   it("accepts a valid audit trail and verified evidence", () => { const r = evaluateIntegrity({ ...base, evidenceLinks: supporting, verificationRecords: verifiedEvidence, auditEvents: [{ id: "a1", timestamp: "2026-09-10T12:01:00Z", action: "LINKED", entityType: "evidence", entityId: "e1", summary: "Linked as supporting" }] }); expect(r.classification).toBe("FACT"); expect(r.auditIssues).toEqual([]); });
   it("does not promote VERIFIED evidence without source provenance", () => { const r = evaluateIntegrity({ ...base, sources: [{ id: "s1", title: "Primary record" }], evidenceLinks: supporting, verificationRecords: verifiedEvidence }); expect(r.classification).toBe("CLAIM"); expect(r.supportsClaim).toBe(false); });
   it("does not promote malformed VERIFIED records", () => { const r = evaluateIntegrity({ ...base, evidenceLinks: supporting, verificationRecords: [{ id: "v1", targetId: "e1", status: "VERIFIED", verifiedAt: "2026-09-10T12:00:00Z" }] }); expect(r.classification).toBe("UNKNOWN"); });
+
+
+  it("orders verification records by UTC instant across different offsets", () => {
+    const r = evaluateIntegrity({
+      ...base,
+      evidenceLinks: supporting,
+      verificationRecords: [
+        { ...verifiedEvidence[0], id: "earlier-local-clock", status: "REJECTED", verifiedAt: "2026-01-02T00:30:00+02:00" },
+        { ...verifiedEvidence[0], id: "later-utc-instant", status: "VERIFIED", verifiedAt: "2026-01-01T23:00:00Z" },
+      ],
+    });
+    expect(r.classification).toBe("FACT");
+    expect(r.rejectedEvidenceIds).toEqual([]);
+  });
+
+  it("returns UNKNOWN when verification timestamps lack an explicit timezone", () => {
+    const r = evaluateIntegrity({
+      ...base,
+      evidenceLinks: supporting,
+      verificationRecords: [{ ...verifiedEvidence[0], verifiedAt: "2026-09-10T12:00:00" }],
+    });
+    expect(r.classification).toBe("UNKNOWN");
+  });
+
+  it("preserves CONTRADICTION when distinct evidence items support and oppose the claim", () => {
+    const r = evaluateIntegrity({
+      ...base,
+      sources: [...base.sources, { id: "s2", title: "Independent contrary record", locator: "page:4" }],
+      evidence: [...base.evidence, { id: "e2", sourceId: "s2", exactText: "The record expressly disputes the claim." }],
+      evidenceLinks: [...supporting, { evidenceId: "e2", relationship: "CONTRARY" }],
+      verificationRecords: verifiedEvidence,
+    });
+    expect(r.classification).toBe("CONTRADICTION");
+    expect(r.supportingEvidenceIds).toEqual(["e1"]);
+    expect(r.contraryEvidenceIds).toEqual(["e2"]);
+  });
+
+  it("rejects one evidence item assigned duplicate and conflicting relationships", () => {
+    const r = evaluateIntegrity({
+      ...base,
+      evidenceLinks: [...supporting, { evidenceId: "e1", relationship: "CONTRARY" }],
+      verificationRecords: verifiedEvidence,
+    });
+    expect(r.classification).toBe("UNKNOWN");
+    expect(r.supportsClaim).toBe(false);
+    expect(r.unknowns.some((reason) => reason.includes("Duplicate evidence link"))).toBe(true);
+  });
+
+  it("rejects malformed source provenance timestamps and blank provenance references", () => {
+    for (const sourceOverride of [
+      { retrievedAt: "yesterday" },
+      { retrievalMethod: "   " },
+      { provenanceRef: "   " },
+      { locator: "   " },
+    ]) {
+      const r = evaluateIntegrity({
+        ...base,
+        sources: [{ ...source, ...sourceOverride }],
+        evidenceLinks: supporting,
+        verificationRecords: verifiedEvidence,
+      });
+      expect(r.classification).toBe("UNKNOWN");
+    }
+  });
+
+  it("rejects malformed evidence capture timestamps and provenance references", () => {
+    for (const evidenceOverride of [
+      { capturedAt: "2026-02-30T12:00:00Z" },
+      { provenanceRef: "   " },
+      { locator: "   " },
+    ]) {
+      const r = evaluateIntegrity({
+        ...base,
+        evidence: [{ ...evidence, ...evidenceOverride }],
+        evidenceLinks: supporting,
+        verificationRecords: verifiedEvidence,
+      });
+      expect(r.classification).toBe("UNKNOWN");
+    }
+  });
 });
