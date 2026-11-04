@@ -1,6 +1,6 @@
 import type { Evidence, VerificationRecord } from "./types";
 export type VerificationState="VERIFIED"|"UNVERIFIED"|"REJECTED"|"NEEDS_REVIEW";
-export interface VerificationAssessment{state:VerificationState;applicableRecordIds:string[];reasons:string[];}
+export interface VerificationAssessment{state:VerificationState;applicableRecordIds:string[];reasons:string[];}\n\n/** Require timezone-qualified ISO-8601 timestamps for deterministic chronology. */\nfunction timestampEpoch(value: unknown): number | null {\n if(typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value)) return null;\n const epoch=Date.parse(value);\n return Number.isFinite(epoch)?epoch:null;\n}
 /** Checks verification metadata structure; it does not itself verify truth. */
 export function assessVerification(targetId:string,evidence:Evidence[],records:VerificationRecord[]):VerificationAssessment{
  const targetEvidence=evidence.some(e=>e.id===targetId), applicable=records.filter(r=>r.targetId===targetId);
