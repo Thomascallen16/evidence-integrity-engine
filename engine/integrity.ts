@@ -1,4 +1,5 @@
 import { assessAuditTrail } from "./audit";
+import { timestampEpoch } from "./time";
 import type { Evidence, EvidenceLink, IntegrityFinding, IntegrityInput, VerificationRecord } from "./types";
 
 function duplicateIds(ids: string[]) {
@@ -17,7 +18,9 @@ function linkedEvidence(evidence: Evidence[], links: EvidenceLink[], relationshi
 }
 
 function latestVerification(records: VerificationRecord[], targetId: string) {
-  return records.filter((r) => r.targetId === targetId && r.id && r.verifiedAt && r.status).sort((a, b) => String(b.verifiedAt).localeCompare(String(a.verifiedAt)))[0];
+  return records
+    .filter((r) => r.targetId === targetId && r.id?.trim() && r.status && timestampEpoch(r.verifiedAt) !== null)
+    .sort((a, b) => timestampEpoch(b.verifiedAt)! - timestampEpoch(a.verifiedAt)!)[0];
 }
 
 export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
@@ -29,7 +32,20 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
   if (!input.claim?.id?.trim()) unknowns.push("The claim does not contain an identifier.");
   if (sources.length === 0) missingEvidence.push("No source has been identified.");
 
-  if (sources.some((s) => !s.id?.trim() || !s.title?.trim())) unknowns.push("One or more sources are missing a valid identifier or title.");
+  if (sources.some((s) => typeof s.id !== "string" || !s.id.trim() || typeof s.title !== "string" || !s.title.trim())) unknowns.push("One or more sources are missing a valid identifier or title.");
+  const malformedSourceProvenance = sources.some((s) =>
+    (s.locator !== undefined && (typeof s.locator !== "string" || !s.locator.trim())) ||
+    (s.retrievedAt !== undefined && timestampEpoch(s.retrievedAt) === null) ||
+    (s.retrievalMethod !== undefined && (typeof s.retrievalMethod !== "string" || !s.retrievalMethod.trim())) ||
+    (s.provenanceRef !== undefined && (typeof s.provenanceRef !== "string" || !s.provenanceRef.trim())) ||
+    (s.authenticationStatus !== undefined && !["UNASSESSED", "AUTHENTICATED", "UNAUTHENTICATED", "DISPUTED"].includes(s.authenticationStatus))
+  );
+  const malformedEvidenceProvenance = evidenceItems.some((e) =>
+    (e.locator !== undefined && (typeof e.locator !== "string" || !e.locator.trim())) ||
+    (e.capturedAt !== undefined && timestampEpoch(e.capturedAt) === null) ||
+    (e.provenanceRef !== undefined && (typeof e.provenanceRef !== "string" || !e.provenanceRef.trim()))
+  );
+  if (malformedSourceProvenance || malformedEvidenceProvenance) unknowns.push("One or more source or evidence provenance fields are malformed.");
   const duplicateSourceIds = duplicateIds(sources.map((s) => s.id)), duplicateEvidenceIds = duplicateIds(evidenceItems.map((e) => e.id)), duplicateLinkIds = duplicateIds(links.map((l) => l.evidenceId));
   if (duplicateSourceIds.length) unknowns.push(`Duplicate source identifier(s): ${duplicateSourceIds.join(", ")}.`);
   if (duplicateEvidenceIds.length) unknowns.push(`Duplicate evidence identifier(s): ${duplicateEvidenceIds.join(", ")}.`);
@@ -68,8 +84,7 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
     !r.id?.trim() ||
     !r.targetId?.trim() ||
     !r.status ||
-    !r.verifiedAt ||
-    Number.isNaN(Date.parse(r.verifiedAt)) ||
+    timestampEpoch(r.verifiedAt) === null ||
     (r.status === "VERIFIED" && (!r.verifier?.trim() || !r.method?.trim()))
   );
   if (malformedVerificationRecords.length) unknowns.push("One or more verification records are structurally incomplete or contain an invalid timestamp.");
@@ -78,7 +93,7 @@ export function evaluateIntegrity(input: IntegrityInput): IntegrityFinding {
     const source = sources.find((s) => s.id === e.sourceId);
     const verification = latestVerification(verifications, e.id);
     return Boolean(
-      source?.locator?.trim() &&
+      typeof source?.locator === "string" && source.locator.trim() &&
       e.exactText?.trim() &&
       verification?.status === "VERIFIED" &&
       verification.verifier?.trim() &&
