@@ -36,7 +36,7 @@ source-captures/
     <UTC-retrieval-time>-<sha256>.json
 ```
 
-The manifest records requested and final URL, UTC retrieval timestamp, HTTP method/status, selected response headers, content type, byte length, SHA-256, and relative body path. The body file contains response bytes without text decoding or normalization.
+The manifest records requested and final URL, UTC retrieval timestamp, HTTP method/status, selected response headers, content type, byte length, SHA-256, and relative body path. The body file contains the response entity bytes exposed by the runtime Fetch API, without text decoding or normalization. Fetch may transparently decompress HTTP content-encoding; these are not packet-level or raw wire bytes.
 
 ## Limitations
 
