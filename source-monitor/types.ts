@@ -8,6 +8,7 @@ export interface CaptureManifest {
   schemaVersion: 1; sourceId: string; sourceName: string; requestedUrl: string; finalUrl: string;
   retrievedAt: string; retrievalMethod: "HTTP_GET"; httpStatus: number; responseHeaders: Record<string, string>;
   contentType: string | null; byteLength: number; sha256: string; bodyFile: string;
+  captureRepresentation: "FETCH_RESPONSE_ENTITY_BYTES";
   note: "Captured response bytes; no interpretation or truth classification performed.";
 }
 export interface ProbeResult {
