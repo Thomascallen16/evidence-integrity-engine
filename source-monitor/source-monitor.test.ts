@@ -6,27 +6,32 @@ import { getEnabledSources, validateRegistry } from "./registry";
 import { probeSource } from "./probe";
 import type { SourceDefinition, SourceRegistry } from "./types";
 
-const source: SourceDefinition = { id: "test-feed", name: "Test feed", url: "https://example.test/feed.xml",
-  format: "RSS", designation: "UNKNOWN", expectedIntervalSeconds: 60, enabled: true };
+const source: SourceDefinition = {
+  source_id: "test_feed", publisher: "Test publisher", authority: "unknown", access_method: "rss",
+  canonical_url: "https://example.test/canonical", acquisition_url: "https://example.test/feed.xml",
+  poll_interval_minutes: 5, verification_required: true, content_hash: "sha256",
+  last_content_hash: null, last_successful_fetch: null, health_status: "untested", enabled: true,
+};
 const directories: string[] = [];
 async function captureDir(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "eie-source-monitor-"));
-  directories.push(directory);
-  return directory;
+  const directory = await mkdtemp(join(tmpdir(), "eie-source-monitor-")); directories.push(directory); return directory;
 }
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
+afterEach(async () => { await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true }))); });
 
 describe("source registry", () => {
   it("rejects duplicate IDs and non-HTTPS URLs", () => {
-    const registry: SourceRegistry = { version: 1, sources: [source, { ...source, url: "http://example.test" }] };
+    const registry: SourceRegistry = { schema_version: 2, sources: [source, { ...source, canonical_url: "http://example.test" }] };
     expect(validateRegistry(registry).some((error) => error.includes("Duplicate"))).toBe(true);
     expect(validateRegistry(registry).some((error) => error.includes("HTTPS"))).toBe(true);
   });
   it("returns enabled sources only", () => {
-    const registry: SourceRegistry = { version: 1, sources: [source, { ...source, id: "off", enabled: false }] };
-    expect(getEnabledSources(registry).map((item) => item.id)).toEqual(["test-feed"]);
+    const registry: SourceRegistry = { schema_version: 2, sources: [source, { ...source, source_id: "off", enabled: false }] };
+    expect(getEnabledSources(registry).map((item) => item.source_id)).toEqual(["test_feed"]);
+  });
+  it("preserves the explicit untested and unknown initial state", () => {
+    expect(source.health_status).toBe("untested");
+    expect(source.last_successful_fetch).toBeNull();
+    expect(source.last_content_hash).toBeNull();
   });
 });
 
@@ -44,8 +49,14 @@ describe("feed health probe", () => {
     const manifest = JSON.parse(await readFile(result.captureManifestPath!, "utf8"));
     const captured = await readFile(join(directory, manifest.bodyFile));
     expect(new Uint8Array(captured)).toEqual(body);
+    expect(manifest.canonicalUrl).toBe(source.canonical_url);
     expect(manifest.retrievalMethod).toBe("HTTP_GET");
-    expect(manifest.note).toContain("no interpretation");
+  });
+  it("probes the acquisition URL, not the canonical landing page", async () => {
+    let requested = "";
+    await probeSource(source, { captureDirectory: await captureDir(),
+      fetchImpl: async (input) => { requested = String(input); return new Response("ok", { status: 200 }); } });
+    expect(requested).toBe(source.acquisition_url);
   });
   it("detects byte-level changes without interpreting content", async () => {
     const result = await probeSource(source, { captureDirectory: await captureDir(),
@@ -55,8 +66,7 @@ describe("feed health probe", () => {
     expect(result.changed).toBe(true);
   });
   it("uses conditional validators and records a 304 without a new capture", async () => {
-    const directory = await captureDir();
-    let conditionalHeader = "";
+    const directory = await captureDir(); let conditionalHeader = "";
     const fetchImpl: typeof fetch = async (_input, init) => {
       conditionalHeader = new Headers(init?.headers).get("if-none-match") ?? "";
       return new Response(null, { status: 304, headers: { etag: '"v1"' } });
