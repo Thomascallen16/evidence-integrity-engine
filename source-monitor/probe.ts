@@ -42,6 +42,7 @@ async function preserveResponse(source: SourceDefinition, response: Response, by
     finalUrl: response.url || source.url, retrievedAt, retrievalMethod: "HTTP_GET", httpStatus: response.status,
     responseHeaders: selectedHeaders(response.headers), contentType: response.headers.get("content-type"),
     byteLength: bytes.byteLength, sha256: digest, bodyFile: relative(resolve(captureDirectory), bodyPath),
+    captureRepresentation: "FETCH_RESPONSE_ENTITY_BYTES",
     note: "Captured response bytes; no interpretation or truth classification performed.",
   };
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
