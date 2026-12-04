@@ -1,46 +1,33 @@
-# Read-only Source Monitor
+# Read-only Source Registry and Feed Health Probe
 
-This adapter is separate from the deterministic EIE engine. It records transport and byte-level observations; it does not interpret source content.
+The registry is the control plane for source identity and acquisition metadata. This is deliberately not an agent registry.
 
-## Scope
+## Source record
 
-- Validate a versioned, provider-neutral source registry.
-- Perform conditional HTTP GET requests using ETag and Last-Modified when available.
-- Record connectivity outcome, HTTP status, duration, selected response headers, final URL, byte count, and SHA-256.
-- Preserve each received non-304 response body as an immutable file and write a provenance manifest beside it.
-- Detect byte-level content changes against a caller-supplied prior SHA-256.
+Each source has a stable `source_id`, publisher, authority designation, access method, canonical publisher URL, optional machine acquisition endpoint, optional discovery feed, polling interval, verification requirement, hash algorithm, last observed hash, last successful fetch, and health status.
 
-## Explicit non-goals
+The initial state is explicit: `last_content_hash: null`, `last_successful_fetch: null`, and `health_status: "untested"`. The CISA KEV record additionally preserves `archive_status: "unknown"` for the December 3, 2026 item until a primary-source capture can be confirmed.
 
-- No AI or agent interpretation.
-- No automatic FACT, AUTHORITY, CLAIM, or other epistemic classification.
-- No source-authenticity or truth assessment.
-- No parsing, summarization, ranking, or claim extraction.
-- No write requests to monitored sources.
-- No scheduler or database; callers own scheduling and durable storage.
+## Three distinct operations
 
-A successful probe means only that an HTTP response was received. `designation` is descriptive registry metadata, not a trust score.
+1. **Discovery:** `discovery_url` can indicate that an item may have changed. A feed entry is not the publication.
+2. **Acquisition:** retrieve from `acquisition_url` or the canonical publisher page and preserve the response entity bytes with a provenance manifest.
+3. **Verification:** a later independent process evaluates what the acquired evidence supports. This module does not implement verification.
 
-## Use
+No feed event is promoted into an acquired publication. No acquired publication is automatically verified. No automatic FACT classification is performed.
 
-Import `getEnabledSources` and `probeSource` from `source-monitor/index.ts`. Load the JSON registry as `SourceRegistry`, then call `probeSource(source, { captureDirectory, previous })` for each enabled source. Persist each result's ETag, Last-Modified, and SHA-256 as the previous state for the next run.
+## Probe behavior
 
-`probeSource` accepts an injectable `fetchImpl` for deterministic tests. Capture files use exclusive-write semantics; existing captures are never overwritten. A 304 response has no new body to preserve and is recorded as `NOT_MODIFIED`.
+- Conditional GET using ETag and Last-Modified where available.
+- Records HTTP status, duration, final URL, selected headers, byte count, and SHA-256.
+- Preserves non-304 response entity bytes and a manifest using exclusive-write semantics.
+- Compares response hashes against caller-supplied prior state or the registry's last_content_hash.
+- Does not parse, summarize, rank, or interpret the response.
 
-## Capture layout
+A successful probe means only that the endpoint responded. A content hash establishes byte identity, not truth. The starter registry is configuration only: all entries remain `untested` until an actual probe result is recorded. The CISA December 3 archive state remains `unknown`.
 
-```text
-source-captures/
-  <source-id>/
-    <UTC-retrieval-time>-<sha256>.body
-    <UTC-retrieval-time>-<sha256>.json
-```
+## Capture representation and limitations
 
-The manifest records requested and final URL, UTC retrieval timestamp, HTTP method/status, selected response headers, content type, byte length, SHA-256, and relative body path. The body file contains the response entity bytes exposed by the runtime Fetch API, without text decoding or normalization. Fetch may transparently decompress HTTP content-encoding; these are not packet-level or raw wire bytes.
+The body file contains response entity bytes exposed by the runtime Fetch API, without text decoding or normalization. Fetch may transparently decompress HTTP content-encoding; these are not packet-level/raw wire bytes. Redirect chains are not retained; only the final URL is recorded. TLS/network trust is delegated to the runtime HTTP client.
 
-## Limitations
-
-- Redirect response chains are not retained; the final response URL is recorded.
-- TLS/network trust is delegated to the runtime HTTP client and is not an independent source-authentication check.
-- A caller must persist returned validators/hash between runs to enable conditional requests and change comparisons.
-- The starter registry is configuration, not a statement that any feed has been runtime-tested.
+There is no scheduler, database, agent network, paid feed service, or source-authenticity verdict in this step.
