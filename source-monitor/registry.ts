@@ -1,25 +1,31 @@
 import type { SourceDefinition, SourceRegistry } from "./types";
 
-/** Validate registry structure without making claims about source quality or truth. */
+/** Structural validation only; registry metadata is not a source-trust or truth determination. */
 export function validateRegistry(registry: SourceRegistry): string[] {
   const errors: string[] = [];
-  if (registry.version !== 1) errors.push("Unsupported source registry version.");
+  if (registry.schema_version !== 2) errors.push("Unsupported source registry schema version.");
   if (!Array.isArray(registry.sources)) return [...errors, "Registry sources must be an array."];
   const ids = new Set<string>();
   for (const source of registry.sources) {
-    if (!source.id?.trim()) errors.push("Every source requires a non-empty id.");
-    if (ids.has(source.id)) errors.push(`Duplicate source id: ${source.id}.`);
-    ids.add(source.id);
-    if (!source.name?.trim()) errors.push(`Source ${source.id || "<unknown>"} requires a name.`);
-    try {
-      const url = new URL(source.url);
-      if (url.protocol !== "https:") errors.push(`Source ${source.id} must use HTTPS.`);
-      if (url.username || url.password) errors.push(`Source ${source.id} URL must not contain credentials.`);
-    } catch { errors.push(`Source ${source.id} has an invalid URL.`); }
-    if (!Number.isInteger(source.expectedIntervalSeconds) || source.expectedIntervalSeconds <= 0)
-      errors.push(`Source ${source.id} requires a positive expectedIntervalSeconds value.`);
-    if (source.timeoutMs !== undefined && (!Number.isInteger(source.timeoutMs) || source.timeoutMs <= 0))
-      errors.push(`Source ${source.id} timeoutMs must be a positive integer.`);
+    if (!source.source_id?.trim()) errors.push("Every source requires a non-empty source_id.");
+    if (ids.has(source.source_id)) errors.push(`Duplicate source_id: ${source.source_id}.`);
+    ids.add(source.source_id);
+    if (!source.publisher?.trim()) errors.push(`Source ${source.source_id} requires a publisher.`);
+    for (const [field, value] of [["canonical_url", source.canonical_url], ["acquisition_url", source.acquisition_url], ["discovery_url", source.discovery_url]] as const) {
+      if (!value) continue;
+      try {
+        const url = new URL(value);
+        if (url.protocol !== "https:") errors.push(`Source ${source.source_id} ${field} must use HTTPS.`);
+        if (url.username || url.password) errors.push(`Source ${source.source_id} ${field} must not contain credentials.`);
+      } catch { errors.push(`Source ${source.source_id} has an invalid ${field}.`); }
+    }
+    if (!Number.isInteger(source.poll_interval_minutes) || source.poll_interval_minutes <= 0)
+      errors.push(`Source ${source.source_id} requires a positive poll_interval_minutes value.`);
+    if (source.content_hash !== "sha256") errors.push(`Source ${source.source_id} must declare sha256 content hashing.`);
+    if (source.last_content_hash !== null && !/^[a-f0-9]{64}$/i.test(source.last_content_hash))
+      errors.push(`Source ${source.source_id} last_content_hash must be null or a SHA-256 hex digest.`);
+    if (source.last_successful_fetch !== null && Number.isNaN(Date.parse(source.last_successful_fetch)))
+      errors.push(`Source ${source.source_id} last_successful_fetch must be null or an ISO date.`);
   }
   return errors;
 }
