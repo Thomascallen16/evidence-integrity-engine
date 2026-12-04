@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "sources": [
+    {
+      "source_id": "govinfo_federal_register",
+      "publisher": "U.S. Government Publishing Office",
+      "authority": "government_primary",
+      "access_method": "rss",
+      "canonical_url": "https://www.govinfo.gov/",
+      "discovery_url": "https://www.govinfo.gov/rss/fr.xml",
+      "poll_interval_minutes": 60,
+      "verification_required": true,
+      "content_hash": "sha256",
+      "last_content_hash": null,
+      "last_successful_fetch": null,
+      "health_status": "untested",
+      "enabled": true,
+      "notes": "RSS is discovery only. Retrieve and preserve the linked official publication separately."
+    },
+    {
+      "source_id": "cisa_kev",
+      "publisher": "Cybersecurity and Infrastructure Security Agency",
+      "authority": "government_primary",
+      "access_method": "json",
+      "canonical_url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "acquisition_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "poll_interval_minutes": 60,
+      "verification_required": true,
+      "content_hash": "sha256",
+      "last_content_hash": null,
+      "last_successful_fetch": null,
+      "health_status": "untested",
+      "archive_status": "unknown",
+      "enabled": true,
+      "notes": "UNKNOWN: whether the December 3, 2026 CISA KEV addition has been successfully incorporated into the EIE primary-source archive. This registry entry does not claim it has been captured."
+    },
+    {
+      "source_id": "cisa_cybersecurity_advisories",
+      "publisher": "Cybersecurity and Infrastructure Security Agency",
+      "authority": "government_primary",
+      "access_method": "rss",
+      "canonical_url": "https://www.cisa.gov/cybersecurity-advisories",
+      "discovery_url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "poll_interval_minutes": 60,
+      "verification_required": true,
+      "content_hash": "sha256",
+      "last_content_hash": null,
+      "last_successful_fetch": null,
+      "health_status": "untested",
+      "enabled": true,
+      "notes": "Advisory feed is a discovery mechanism; retrieve the linked original advisory for evidence capture."
+    },
+    {
+      "source_id": "cve_list_v5",
+      "publisher": "CVE Program",
+      "authority": "project_primary",
+      "access_method": "atom",
+      "canonical_url": "https://github.com/CVEProject/cvelistV5",
+      "discovery_url": "https://github.com/CVEProject/cvelistV5/releases.atom",
+      "poll_interval_minutes": 60,
+      "verification_required": true,
+      "content_hash": "sha256",
+      "last_content_hash": null,
+      "last_successful_fetch": null,
+      "health_status": "untested",
+      "enabled": true,
+      "notes": "Release feed signals repository updates; retrieve the relevant commit and CVE record content separately."
+    }
+  ]
+}
