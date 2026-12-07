@@ -79,7 +79,6 @@ export type HypothesisAssessment =
   | ValidHypothesisAssessment
   | IndeterminateHypothesisAssessment;
 
-const PROBABILITY_EPSILON = 1e-9;
 const NORMALIZATION_EPSILON = 1e-8;
 
 function nonEmpty(value: unknown): value is string {
@@ -203,11 +202,11 @@ export function assessHypotheses(input: HypothesisAssessmentInput): HypothesisAs
   }));
   const evidenceProbability = weighted.reduce((sum, item) => sum + item.weight, 0);
 
-  if (!Number.isFinite(evidenceProbability) || evidenceProbability <= PROBABILITY_EPSILON) {
+  if (!Number.isFinite(evidenceProbability) || evidenceProbability === 0) {
     return {
       status: "INDETERMINATE",
       assessmentId: input.assessmentId,
-      reasons: ["The supplied likelihoods assign zero or numerically negligible probability to the observation."],
+      reasons: ["The supplied likelihoods assign zero probability to the observation."],
     };
   }
 
