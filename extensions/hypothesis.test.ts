@@ -108,7 +108,7 @@ describe("optional hypothesis assessment", () => {
     const result = assessHypotheses(input);
     expect(result.status).toBe("INDETERMINATE");
     if (result.status === "INDETERMINATE") {
-      expect(result.reasons[0]).toContain("zero or numerically negligible");
+      expect(result.reasons[0]).toContain("zero probability");
     }
   });
 
