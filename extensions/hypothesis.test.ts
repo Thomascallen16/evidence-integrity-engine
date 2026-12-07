@@ -122,4 +122,27 @@ describe("optional hypothesis assessment", () => {
       expect(result.reasons).toContain("At least two competing hypothesis priors are required.");
     }
   });
+  it("accepts valid observations with extremely small nonzero likelihoods", () => {
+    const input = validInput();
+    input.likelihoods[0].probability = 1e-100;
+    input.likelihoods[1].probability = 2e-100;
+    const result = assessHypotheses(input);
+    expect(result.status).toBe("VALID");
+    if (result.status === "VALID") {
+      expect(result.distribution[0].posterior).toBeCloseTo(0.4285714286);
+      expect(result.distribution[1].posterior).toBeCloseTo(0.5714285714);
+    }
+  });
+
+  it("accepts a documented independence assumption for a new observation", () => {
+    const input = validInput();
+    delete input.priorAssessmentId;
+    input.evidenceDependence = {
+      kind: "INDEPENDENT",
+      assumptionRef: "independence-assumption-1",
+    };
+    const result = assessHypotheses(input);
+    expect(result.status).toBe("VALID");
+  });
+
 });
